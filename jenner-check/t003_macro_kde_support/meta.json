@@ -1,0 +1,7 @@
+{
+  "bundle": "t003_macro_kde_support",
+  "source_file": "evaluate/kde_support.sas",
+  "source_blob_sha": "33775ed73495389979c91c263caca379b4352e40",
+  "source_commit": "db21151e8f8e7ed35bf50eda7d640dd12482a617",
+  "notes": "kde_support macro verbatim plus a caller on a mock KDE grid and 16-row sample"
+}

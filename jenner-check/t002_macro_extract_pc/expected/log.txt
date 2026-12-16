@@ -1,0 +1,216 @@
+1          /* cap input rows for the captured run */
+2          options obs=100;
+NOTE: Option OBS changed to 100.
+3
+4          /*****************************************************
+5          by Evan Totty
+6
+7          This program extracts the first k principal components
+8          	from the internal set of variables, aka estimation
+9          	set ("est_set").
+10
+11         The factor/component scoring coefficients for each component
+12         	(i.e., the coefficients that show how the component loads
+13         	on each variable) are then saved and used to generate
+14         	principal components of the synthetic variables.
+15
+16         Finally, the k synthetic principal components are fully interacted
+17         	with each other.
+18
+19         Inputs:
+20         	1) estimation set, "est_set" (candidate set of internal
+21         		variables on which principal components are
+22         		estimated)
+23         	2) imputation set, "imp_set" (set of synthetic variables,
+24         		which are used to generate synthetic principal
+25         		components)
+26         	3) number of principal components to extract, "k"
+27         	4) whether to interact the synthetic components, "interact"
+28         		(set equal to "1" for interactions, "0" otherwise)
+29
+30         	*** "est_set" and "imp_set" are Nxp matrices, where N is
+31         		the number of records/individuals and p is the
+32         		number of variables.
+33
+34         Outputs:
+35         	1) "imp_set" is edited to contain the k principal components
+36         		and their interactions (if requested)
+37                 2) final_k = global macro variable specifying final number of factors
+38         *****************************************************/
+39
+40
+41         %macro extract_pc(est_set,imp_set,invars,k,basename=PC,interact=1,suffix=);
+42
+43         %local est_set imp_set invars k basename interact i j suffix;
+44         %global final_k;
+45         %let final_k=0;
+46
+47         /* 1. Extract the first k principal components. Save components and coefficients. */
+48         proc factor data=&est_set. (keep=&invars.)
+49           simple
+50           method=prin
+51           nfactors=&k.
+52           score
+53           outstat=Coef&suffix. noprint;
+54         run;
+55         %local new_k; %let new_k=0;
+56         data _null_;
+57           set Coef&suffix. (keep=_name_ _type_ where=(_type_="SCORE"));
+58           call symput("new_k",compress(put(_n_,12.)));
+59         run;
+60         %if &new_k.<&k. %then %do;
+61           %put Number of factors reduced from &k. to &new_k.;
+62           %let k=&new_k.;
+63         %end;
+64         %let final_k=&k.;
+65
+66         %if &k.>0 %then %do;
+67           /* 2. From results on estimation set create principal components on imputation set */
+68           proc score data=&imp_set.
+69             score=Coef&suffix.
+70             out=synth_pc&suffix.;
+71           run;
+72
+73           data &imp_set.;
+74             set synth_pc&suffix. (drop=&invars. rename=Factor1-Factor&k.=&basename.1-&basename.&k.);
+75           run;
+76
+77           /* 3. Fully interact all of the variables */
+78           %if &interact.=1 %then %do;
+79             data &imp_set.;
+80               set &imp_set.;
+81               %do i=1 %to &k.;
+82                 %do j=&i %to &k.;
+83                   &basename.&i._&j.=&basename.&i.*&basename.&j.;
+84                 %end;
+85               %end;
+86             run;
+87           %end;
+88         %end;
+89
+90         proc datasets lib=work;
+91           delete Coef&suffix.;
+92           %if %sysfunc(exist(synth_pc&suffix.)) %then %do;
+93             delete synth_pc&suffix.;
+94           %end;
+95         run;
+96
+97         %mend extract_pc;
+98
+99
+100
+101        /* caller: mock estimation and imputation sets */
+102        data est;
+103          do i=1 to 40;
+104            a=mod(i*7,13)+i/10; b=a*0.5+mod(i*5,11); c=mod(i*3,17)-a/3;
+105            output;
+106          end;
+107          drop i;
+108        run;
+
+NOTE: The data set WORK.EST has 40 observations and 3 variables.
+NOTE: DATA statement used (Total process time):
+      real time           0.00 seconds
+      cpu time            0.00 seconds
+      
+
+109        data imp;
+110          do i=1 to 15;
+111            a=mod(i*5,13)+i/9; b=a*0.4+mod(i*3,11); c=mod(i*2,17)-a/4;
+112            output;
+113          end;
+114          drop i;
+115        run;
+
+NOTE: The data set WORK.IMP has 15 observations and 3 variables.
+NOTE: DATA statement used (Total process time):
+      real time           0.00 seconds
+      cpu time            0.00 seconds
+      
+
+116        %extract_pc(est,imp,a b c,2,interact=1);
+NOTE: PROCEDURE FACTOR used (Total process time):
+      real time           0.00 seconds
+      cpu time            0.00 seconds
+      
+
+
+NOTE: There were 2 observations read from the data set WORK.COEF.
+      WHERE _type_='SCORE';
+NOTE: DATA statement used (Total process time):
+      real time           0.01 seconds
+      cpu time            0.01 seconds
+      
+
+NOTE: The data set WORK.SYNTH_PC has 15 observations and 5 variables.
+NOTE: PROCEDURE SCORE used (Total process time):
+      real time           0.00 seconds
+      cpu time            0.00 seconds
+      
+
+
+NOTE: There were 15 observations read from the data set WORK.SYNTH_PC.
+NOTE: The data set WORK.IMP has 15 observations and 2 variables.
+NOTE: DATA statement used (Total process time):
+      real time           0.01 seconds
+      cpu time            0.01 seconds
+      
+
+
+NOTE: There were 15 observations read from the data set WORK.IMP.
+NOTE: The data set WORK.IMP has 15 observations and 5 variables.
+NOTE: DATA statement used (Total process time):
+      real time           0.01 seconds
+      cpu time            0.01 seconds
+      
+
+NOTE: 
+                       Directory
+
+       Libref             WORK
+       Engine             PARQUET
+       Physical Name      /tmp/work/r_a2ce3fd7ad1a4c15ba3e522408cf8912/work/8c81ca51-83f1-4311-b55c-e1e813a26178
+       Filename           /tmp/work/r_a2ce3fd7ad1a4c15ba3e522408cf8912/work/8c81ca51-83f1-4311-b55c-e1e813a26178
+
+       #    Name                             Member Type  File Size  Last Modified
+       --------------------------------------------------------------------------------
+       1    COEF                             DATA               4KB  12/16/2026 14:20:05
+       2    EST                              DATA               3KB  12/16/2026 14:20:05
+       3    IMP                              DATA               4KB  12/16/2026 14:20:05
+       4    SYNTH_PC                         DATA               4KB  12/16/2026 14:20:05
+
+NOTE: Deleting WORK.COEF (memtype=DATA).
+NOTE: Deleting WORK.SYNTH_PC (memtype=DATA).
+NOTE: PROCEDURE DATASETS used (Total process time):
+      real time           0.00 seconds
+      cpu time            0.00 seconds
+      
+
+117        %put FINAL_K=&final_k.;
+118        proc print data=imp; run;
+FINAL_K=2
+NOTE: 
+                       Directory
+
+       Libref             WORK
+       Engine             PARQUET
+       Physical Name      /tmp/work/r_a2ce3fd7ad1a4c15ba3e522408cf8912/work/8c81ca51-83f1-4311-b55c-e1e813a26178
+       Filename           /tmp/work/r_a2ce3fd7ad1a4c15ba3e522408cf8912/work/8c81ca51-83f1-4311-b55c-e1e813a26178
+
+       #    Name                             Member Type  File Size  Last Modified
+       --------------------------------------------------------------------------------
+       1    EST                              DATA               3KB  12/16/2026 14:20:05
+       2    IMP                              DATA               4KB  12/16/2026 14:20:05
+
+NOTE: PROCEDURE DATASETS used (Total process time):
+      real time           0.00 seconds
+      cpu time            0.00 seconds
+      
+
+
+NOTE: There were 15 observations read from the data set WORK.IMP.
+NOTE: PROCEDURE PRINT used (Total process time):
+      real time           0.00 seconds
+      cpu time            0.00 seconds
+      
+

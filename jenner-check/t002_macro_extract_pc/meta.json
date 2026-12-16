@@ -1,0 +1,7 @@
+{
+  "bundle": "t002_macro_extract_pc",
+  "source_file": "evaluate/macros/extract_pc.sas",
+  "source_blob_sha": "6fb3b6add81d061b351017daa8a37d8b96de71be",
+  "source_commit": "db21151e8f8e7ed35bf50eda7d640dd12482a617",
+  "notes": "extract_pc macro verbatim plus a caller on mock 40-row estimation set and 15-row imputation set"
+}

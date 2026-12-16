@@ -1,0 +1,18 @@
+{
+  "_captured_at": "2026-12-16T14:20:30.218235Z",
+  "_captured_run_id": "r_a2ce3fd7ad1a4c15ba3e522408cf8912",
+  "status": "ok",
+  "exit_code": 0,
+  "log_contains": [
+    "PROCEDURE FACTOR used",
+    "PROCEDURE SCORE used"
+  ],
+  "log_does_not_contain": [
+    "ERROR:",
+    "[JENNER-ERROR"
+  ],
+  "diagnostics": {
+    "parse_warnings": [],
+    "runtime_warnings": []
+  }
+}

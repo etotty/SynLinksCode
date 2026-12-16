@@ -1,0 +1,7 @@
+{
+  "bundle": "t005_pair_recreation",
+  "source_file": "evaluate/pair_recreation.sas",
+  "source_blob_sha": "d0bd3d9f60b8938a6b61635e5b0130fc7c63975c",
+  "source_commit": "db21151e8f8e7ed35bf50eda7d640dd12482a617",
+  "notes": "pair_recreation steps unchanged; %include of filelocations.sas and the external libnames replaced by small mock data sets"
+}

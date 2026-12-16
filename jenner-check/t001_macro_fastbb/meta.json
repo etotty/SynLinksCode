@@ -1,0 +1,7 @@
+{
+  "bundle": "t001_macro_fastbb",
+  "source_file": "synthesize/couples/macros/fastbb.sas",
+  "source_blob_sha": "58f488497d3845defefbddc1daf09161f54135fa",
+  "source_commit": "db21151e8f8e7ed35bf50eda7d640dd12482a617",
+  "notes": "fastbb bootstrap macro verbatim plus a caller on an 8-row mock donor file"
+}

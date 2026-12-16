@@ -1,0 +1,17 @@
+{
+  "_captured_at": "2026-12-16T14:20:30.222478Z",
+  "_captured_run_id": "r_a63267cd81234b08af7ca9d5ef17db2f",
+  "status": "ok",
+  "exit_code": 0,
+  "log_contains": [
+    "The data set WORK._LOCALMAX_ has 2 observations"
+  ],
+  "log_does_not_contain": [
+    "ERROR:",
+    "[JENNER-ERROR"
+  ],
+  "diagnostics": {
+    "parse_warnings": [],
+    "runtime_warnings": []
+  }
+}
