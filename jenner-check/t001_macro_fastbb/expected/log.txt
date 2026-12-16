@@ -1,0 +1,210 @@
+1          /* cap input rows for the captured run */
+2          options obs=100;
+NOTE: Option OBS changed to 100.
+3
+4
+5          %macro fastbb(indat,outdat,bbvarlist,outsize=insize,seed=0,suffix=);
+6            %local indat outdat bbvarlist seed outsize suffix i nobs nout;
+7            * count number of obs in input data;
+8            data indat&suffix. (keep=_donor_ &bbvarlist.) a&suffix. (keep=_donor_ a) amax&suffix. (keep=amax);
+9              set &indat. end=lastobs;
+10             retain seed &seed.;
+11             retain amax;
+12             _donor_=_n_;
+13             output indat&suffix.;
+14             call ranuni(seed,a);
+15             amax=max(amax,a);
+16             output a&suffix.;
+17             if lastobs then do;
+18               call symput ("seed",compress(put(seed,12.)));
+19               call symput ("nobs",compress(put(_n_,12.)));
+20               output amax&suffix.;
+21             end;
+22           run;
+23           %if &outsize=insize %then %let nout=&nobs.;
+24           %else %let nout=&outsize.;
+25           %if &nobs.>1 %then %do;
+26             * draw sampling probabilities;
+27             proc sort data=a&suffix.;
+28               by a;
+29             run;
+30             * take uniform random draws for the output data;
+31             data b&suffix. (keep=_donee_ b);
+32               seed=&seed.;
+33               do _donee_=1 to &nout.;
+34                 call ranuni(seed,b);
+35                 output;
+36               end;
+37               call symput ("seed",compress(put(seed,12.)));
+38             run;
+39             proc sort data=b&suffix.;
+40               by b;
+41             run;
+42             * use the uniform random draws for the output data to sample from the realized sampling probabilities;
+43             data b&suffix. (keep=_donee_ _donor_ b cdf);
+44               set b&suffix.;
+45               retain alast 0;
+46               retain cdf 0;
+47               retain last_donor;
+48               if _n_=1 then set amax&suffix.;
+49               if b<cdf then do;
+50                 _donor_=last_donor;
+51                 output;
+52               end;
+53               else do;
+54                 if alast=0 then do;
+55                   setstop=0;
+56                   do until(setstop=1);
+57                     set a&suffix.;
+58                     if a/amax>b or a=amax then do;
+59                       cdf=a/amax;
+60                       output;
+61                       setstop=1;
+62                       if a=amax then alast=1;
+63                     end;
+64                   end;
+65                 end;
+66                 else do;
+67                   _donor_=last_donor;
+68                   output;
+69                 end;
+70               end;
+71               last_donor=_donor_;
+72             run;
+73             * after sampling a donor for each donee, merge on relevant donor information;
+74             proc sort data=b&suffix.;
+75               by _donor_;
+76             run;
+77             data b&suffix.;
+78               merge b&suffix. (in=aa) indat&suffix. (in=bb);
+79               by _donor_;
+80               if aa and bb;
+81             run;
+82             proc sort data=b&suffix. out=&outdat. (keep=&bbvarlist.);
+83               by _donee_;
+84             run;
+85             proc datasets lib=work nolist;
+86               delete b&suffix.;
+87             run;
+88           %end;
+89           %else %if &nobs.=1 %then %do;
+90             data &outdat.;
+91               %do i=1 %to &nout.;
+92                 set &indat. (keep=&bbvarlist.); output;
+93               %end;
+94             run;
+95           %end;
+96           proc datasets lib=work nolist;
+97             delete a&suffix. amax&suffix. indat&suffix.;
+98           run;
+99           %global outseed;
+100          %let outseed=&seed.;
+101        %mend;
+102
+103
+104
+105        /* caller: small mock donor file */
+106        data donors;
+107          input id x y;
+108          datalines;
+117        ;
+118        run;
+
+NOTE: The data set WORK.DONORS has 8 observations and 3 variables.
+NOTE: DATA statement used (Total process time):
+      real time           0.00 seconds
+      cpu time            0.00 seconds
+      
+
+119        %fastbb(donors,boot,id x y,outsize=12,seed=12345);
+
+NOTE: There were 8 observations read from the data set WORK.DONORS.
+NOTE: The data set WORK.INDAT has 8 observations and 4 variables.
+NOTE: The data set WORK.A has 8 observations and 2 variables.
+NOTE: The data set WORK.AMAX has 1 observations and 1 variables.
+NOTE: DATA statement used (Total process time):
+      real time           0.01 seconds
+      cpu time            0.01 seconds
+      
+
+NOTE: There were 8 observations read from the data set WORK.A.
+NOTE: The data set WORK.A has 8 observations and 2 variables.
+NOTE: PROCEDURE SORT used (Total process time):
+      real time           0.00 seconds
+      cpu time            0.00 seconds
+      
+
+
+NOTE: The data set WORK.B has 12 observations and 2 variables.
+NOTE: DATA statement used (Total process time):
+      real time           0.00 seconds
+      cpu time            0.00 seconds
+      
+
+NOTE: There were 12 observations read from the data set WORK.B.
+NOTE: The data set WORK.B has 12 observations and 2 variables.
+NOTE: PROCEDURE SORT used (Total process time):
+      real time           0.00 seconds
+      cpu time            0.00 seconds
+      
+
+
+NOTE: There were 12 observations read from the data set WORK.B.
+NOTE: There were 1 observations read from the data set WORK.AMAX.
+NOTE: There were 5 observations read from the data set WORK.A.
+NOTE: The data set WORK.B has 12 observations and 4 variables.
+NOTE: DATA statement used (Total process time):
+      real time           0.02 seconds
+      cpu time            0.02 seconds
+      
+
+NOTE: There were 12 observations read from the data set WORK.B.
+NOTE: The data set WORK.B has 12 observations and 4 variables.
+NOTE: PROCEDURE SORT used (Total process time):
+      real time           0.00 seconds
+      cpu time            0.00 seconds
+      
+
+
+NOTE: There were 12 observations read from the data set WORK.B.
+NOTE: There were 8 observations read from the data set WORK.INDAT.
+NOTE: The data set WORK.B has 12 observations and 7 variables.
+NOTE: DATA statement used (Total process time):
+      real time           0.01 seconds
+      cpu time            0.01 seconds
+      
+
+NOTE: There were 12 observations read from the data set WORK.B.
+NOTE: The data set WORK.BOOT has 12 observations and 3 variables.
+NOTE: PROCEDURE SORT used (Total process time):
+      real time           0.00 seconds
+      cpu time            0.00 seconds
+      
+
+NOTE: Deleting WORK.B (memtype=DATA).
+NOTE: PROCEDURE DATASETS used (Total process time):
+      real time           0.00 seconds
+      cpu time            0.00 seconds
+      
+
+NOTE: Deleting WORK.A (memtype=DATA).
+NOTE: Deleting WORK.AMAX (memtype=DATA).
+NOTE: Deleting WORK.INDAT (memtype=DATA).
+NOTE: PROCEDURE DATASETS used (Total process time):
+      real time           0.00 seconds
+      cpu time            0.00 seconds
+      
+
+120        proc print data=boot; run;
+NOTE: PROCEDURE DATASETS used (Total process time):
+      real time           0.00 seconds
+      cpu time            0.00 seconds
+      
+
+
+NOTE: There were 12 observations read from the data set WORK.BOOT.
+NOTE: PROCEDURE PRINT used (Total process time):
+      real time           0.00 seconds
+      cpu time            0.00 seconds
+      
+

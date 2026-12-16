@@ -1,0 +1,117 @@
+1          /* cap input rows for the captured run */
+2          options obs=100;
+NOTE: Option OBS changed to 100.
+3
+4          /* mock data standing in for the external libraries named in filelocations.sas */
+5          %let estfile=person_file;
+6          data estlib_person_file;
+7            input personid spouse_personid;
+8            datalines;
+17         ;
+18         run;
+
+NOTE: The data set WORK.ESTLIB_PERSON_FILE has 8 observations and 2 variables.
+NOTE: DATA statement used (Total process time):
+      real time           0.00 seconds
+      cpu time            0.00 seconds
+      
+
+19         data outlib_syn0_spouse_xwalk1;
+20           input m_personid f_personid;
+21           datalines;
+26         ;
+27         run;
+
+NOTE: The data set WORK.OUTLIB_SYN0_SPOUSE_XWALK1 has 4 observations and 2 variables.
+NOTE: DATA statement used (Total process time):
+      real time           0.00 seconds
+      cpu time            0.00 seconds
+      
+
+28         data outlib_syn0_spouse_xwalk2;
+29           input m_personid f_personid;
+30           datalines;
+35         ;
+36         run;
+
+NOTE: The data set WORK.OUTLIB_SYN0_SPOUSE_XWALK2 has 4 observations and 2 variables.
+NOTE: DATA statement used (Total process time):
+      real time           0.00 seconds
+      cpu time            0.00 seconds
+      
+
+37
+38         proc sort data=estlib_&estfile. (keep=personid spouse_personid) out=temp0;
+39           by personid spouse_personid;
+40         run;
+NOTE: There were 8 observations read from the data set WORK.ESTLIB_PERSON_FILE.
+NOTE: The data set WORK.TEMP0 has 8 observations and 2 variables.
+NOTE: PROCEDURE SORT used (Total process time):
+      real time           0.00 seconds
+      cpu time            0.00 seconds
+      
+
+41
+42         %macro loop(implicates);
+43
+44         %do m=1 %to &implicates.;
+45
+46         proc sort data=outlib_syn0_spouse_xwalk&m. out=temp&m. (rename=(m_personid=personid f_personid=spouse_personid));
+47           by m_personid f_personid;
+48         run;
+49         data check&m.;
+50           merge temp&m. (in=aa) temp0 (in=bb);
+51           by personid spouse_personid;
+52           if aa;
+53           if bb then flag=1; else flag=0;
+54         run;
+55         proc freq data=check&m.;
+56           tables flag;
+57         run;
+58
+59         %end;
+60
+61         %mend;
+62         %loop(2);
+NOTE: There were 4 observations read from the data set WORK.OUTLIB_SYN0_SPOUSE_XWALK1.
+NOTE: The data set WORK.TEMP1 has 4 observations and 2 variables.
+NOTE: PROCEDURE SORT used (Total process time):
+      real time           0.00 seconds
+      cpu time            0.00 seconds
+      
+
+
+NOTE: There were 4 observations read from the data set WORK.TEMP1.
+NOTE: There were 8 observations read from the data set WORK.TEMP0.
+NOTE: The data set WORK.CHECK1 has 4 observations and 3 variables.
+NOTE: DATA statement used (Total process time):
+      real time           0.01 seconds
+      cpu time            0.01 seconds
+      
+
+NOTE: PROCEDURE FREQ used (Total process time):
+      real time           0.00 seconds
+      cpu time            0.00 seconds
+      
+
+NOTE: There were 4 observations read from the data set WORK.OUTLIB_SYN0_SPOUSE_XWALK2.
+NOTE: The data set WORK.TEMP2 has 4 observations and 2 variables.
+NOTE: PROCEDURE SORT used (Total process time):
+      real time           0.00 seconds
+      cpu time            0.00 seconds
+      
+
+
+NOTE: There were 4 observations read from the data set WORK.TEMP2.
+NOTE: There were 8 observations read from the data set WORK.TEMP0.
+NOTE: The data set WORK.CHECK2 has 4 observations and 3 variables.
+NOTE: DATA statement used (Total process time):
+      real time           0.01 seconds
+      cpu time            0.01 seconds
+      
+
+NOTE: PROCEDURE FREQ used (Total process time):
+      real time           0.00 seconds
+      cpu time            0.00 seconds
+      
+

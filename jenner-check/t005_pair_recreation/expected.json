@@ -1,0 +1,18 @@
+{
+  "_captured_at": "2026-12-16T14:20:30.227228Z",
+  "_captured_run_id": "r_8937e7db84b84247aa1f84d761f3568f",
+  "status": "ok",
+  "exit_code": 0,
+  "log_contains": [
+    "PROCEDURE FREQ used",
+    "The data set WORK.TEMP0 has 8 observations"
+  ],
+  "log_does_not_contain": [
+    "ERROR:",
+    "[JENNER-ERROR"
+  ],
+  "diagnostics": {
+    "parse_warnings": [],
+    "runtime_warnings": []
+  }
+}

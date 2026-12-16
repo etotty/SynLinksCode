@@ -1,0 +1,132 @@
+1          /* cap input rows for the captured run */
+2          options obs=100;
+NOTE: Option OBS changed to 100.
+3
+4
+5          *** Macro to identify local maxima and check some objective criteria for disclosure concerns;
+6          %macro kde_support(indat,invar,inkde,bandwidth);
+7            %local indat invar inkde bandwidth n;
+8            *** first find local maxima in kde;
+9            data _localmax_ (keep=localmax pdf_l pdf pdf_u bin_lb bin_ub bandwidth_lb bandwidth_ub);
+10             set &inkde. end=lastobs;
+11             retain lag2_density lag1_density lag2_value lag1_value;
+12             density=round(density,10**(-10));
+13             if _n_>1 then do;
+14               if lag2_density<lag1_density>density then do;
+15                 localmax=lag1_value;
+16                 pdf_l=lag2_density;
+17                 pdf=lag1_density;
+18                 pdf_u=density;
+19                 if lag2_value>. then bin_lb=(lag1_value+lag2_value)/2;
+20                 else bin_lb=lag1_value;
+21                 bin_ub=(lag1_value+value)/2;
+22                 bandwidth_lb=lag1_value-&bandwidth.;
+23                 bandwidth_ub=lag1_value+&bandwidth.;
+24                 output;
+25               end;
+26             end;
+27             if lastobs then do;
+28               if lag1_density<density then do;
+29                 localmax=value;
+30                 pdf_l=lag1_density;
+31                 pdf=density;
+32                 pdf_u=.;
+33                 bin_lb=(lag1_value+value)/2;
+34                 bin_ub=value;
+35                 bandwidth_lb=value-&bandwidth.;
+36                 bandwidth_ub=value+&bandwidth.;
+37                 output;
+38               end;
+39             end;
+40             lag2_density=lag1_density;
+41             lag1_density=density;
+42             lag2_value=lag1_value;
+43             lag1_value=value;
+44           run;
+45           data _null_;
+46             set &indat. nobs=nobs;
+47             call symput("n",compress(put(nobs,12.)));
+48             stop;
+49           run;
+50
+51           *** Now find how many points from the sample fall within these ranges of the local maxima;
+52           data _localmax_ (keep=localmax pdf_l pdf pdf_u bin_lb bin_ub bandwidth_lb bandwidth_ub bincount bandcount);
+53             set _localmax_;
+54             bincount=0;
+55             bandcount=0;
+56             do i=1 to &n.;
+57               set &indat. (keep=&invar.) point=i;
+58               if bin_lb<=&invar.<=bin_ub then bincount=bincount+1;
+59               if bandwidth_lb<=&invar.<=bandwidth_ub then bandcount=bandcount+1;
+60             end;
+61             output;
+62           run;
+63           title "KDE support for dataset=&indat., variable=&invar.";
+64           proc print;
+65         %mend;
+66
+67
+68
+69
+70
+71
+72         /* caller: mock kde grid with two local maxima, and a mock sample */
+73         data kdegrid;
+74           do value=0 to 10 by 0.5;
+75             density=0.3*exp(-((value-3)**2)/2)+0.2*exp(-((value-7)**2)/1.5);
+76             output;
+77           end;
+78         run;
+
+NOTE: The data set WORK.KDEGRID has 21 observations and 2 variables.
+NOTE: DATA statement used (Total process time):
+      real time           0.00 seconds
+      cpu time            0.00 seconds
+      
+
+79         data sample;
+80           input earn @@;
+81           datalines;
+83         ;
+84         run;
+
+NOTE: The data set WORK.SAMPLE has 16 observations and 1 variables.
+NOTE: DATA statement used (Total process time):
+      real time           0.00 seconds
+      cpu time            0.00 seconds
+      
+
+85         %kde_support(sample,earn,kdegrid,0.5);
+NOTE: A missing value is less than every number, so comparisons were true for missing
+      values. To leave them out, write "not missing(x) and" before the comparison.
+      Each place is given by: (Number of times) at (Line):(Column).
+
+NOTE: There were 21 observations read from the data set WORK.KDEGRID.
+NOTE: The data set WORK._LOCALMAX_ has 2 observations and 8 variables.
+NOTE: DATA statement used (Total process time):
+      real time           0.01 seconds
+      cpu time            0.01 seconds
+      
+
+
+NOTE: There were 1 observations read from the data set WORK.SAMPLE.
+NOTE: DATA statement used (Total process time):
+      real time           0.01 seconds
+      cpu time            0.01 seconds
+      
+
+
+NOTE: There were 2 observations read from the data set WORK._LOCALMAX_.
+NOTE: The data set WORK._LOCALMAX_ has 2 observations and 10 variables.
+NOTE: DATA statement used (Total process time):
+      real time           0.01 seconds
+      cpu time            0.01 seconds
+      
+
+
+NOTE: There were 2 observations read from the data set WORK._LOCALMAX_.
+NOTE: PROCEDURE PRINT used (Total process time):
+      real time           0.00 seconds
+      cpu time            0.00 seconds
+      
+
